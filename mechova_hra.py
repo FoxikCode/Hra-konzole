@@ -184,18 +184,24 @@ def _decode(data):
     return data[:1]
 
 
+def _read_windows_key(msvcrt):
+    ch = msvcrt.getwch()
+    if ch in ("\x00", "\xe0"):
+        return {"H": "w", "P": "s", "K": "a", "M": "d"}.get(msvcrt.getwch(), "")
+    return ch
+
+
 def poll(timeout=None):
     """Vrátí stisknutou klávesu, "" pro neznámou, nebo None při vypršení času."""
     if _is_windows():
         import msvcrt
-        end = None if timeout is None else time.time() + timeout
+        if timeout is None:
+            return _read_windows_key(msvcrt)
+        end = time.time() + timeout
         while True:
             if msvcrt.kbhit():
-                ch = msvcrt.getwch()
-                if ch in ("\x00", "\xe0"):
-                    return {"H": "w", "P": "s", "K": "a", "M": "d"}.get(msvcrt.getwch(), "")
-                return ch
-            if end is not None and time.time() >= end:
+                return _read_windows_key(msvcrt)
+            if time.time() >= end:
                 return None
             time.sleep(0.005)
     import select
@@ -318,7 +324,7 @@ class Game:
         self.hp = self.maxhp = 30
         self.atk = 3
         self.df = 0
-        self.gold = 0
+        self.gold = 30
         self.potions = 1
         self.depth = 0
         self.turn = 0
@@ -522,10 +528,10 @@ class Game:
             print(f"=== OBCHODNÍK ===      Zlato: {self.gold}\n")
             for i, (name, base, key) in enumerate(STOCK, 1):
                 print(f"  [{i}] {name:<42} {self.price(key, base):>3} zl.")
-            print("\n  [Q] odejít\n")
+            print("\n  [Q] odejít")
             print(f"  {note}")
-            k = getkey().lower()
-            if k and k in "1234":
+            k = input("  Volba (1-4, Q) a Enter: ").strip().lower()
+            if k in ("1", "2", "3", "4"):
                 name, base, key = STOCK[int(k) - 1]
                 cost = self.price(key, base)
                 if self.gold < cost:
@@ -543,8 +549,10 @@ class Game:
                     self.maxhp += 10
                     self.hp = self.maxhp
                 note = "Děkuji! Příště zase."
-            elif k in ("q", "\x1b", "\r", "\n", " "):
+            elif k == "q":
                 return
+            else:
+                note = "Zadej číslo 1-4 nebo Q."
 
     # ---------- rybář (easter egg) ----------
     def talk_fisher(self):
